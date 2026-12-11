@@ -1,0 +1,224 @@
+----------------------------------------------------------------------------------
+-- Company:
+-- Engineer: 
+-- 
+-- Create Date: 10/24/2023 01:49:23 PM
+-- Design Name: 
+-- Module Name: data_path - Behavioral
+-- Project Name: 
+-- Target Devices: 
+-- Tool Versions: 
+-- Description: 
+-- 
+-- Dependencies: 
+-- 
+-- Revision:
+-- Revision 0.01 - File Created
+-- Additional Comments:
+-- 
+----------------------------------------------------------------------------------
+
+
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+-- Uncomment the following library declaration if using
+-- arithmetic functions with Signed or Unsigned values
+--use IEEE.NUMERIC_STD.ALL;
+use ieee.std_logic_arith.all ;
+use ieee.std_logic_unsigned.all ;
+
+-- Uncomment the following library declaration if instantiating
+-- any Xilinx leaf cells in this code.
+--library UNISIM;
+--use UNISIM.VComponents.all;
+
+entity data_path is
+    Port ( data_in : in STD_LOGIC_VECTOR (11 downto 0);
+           clk : in STD_LOGIC;
+           reset : in STD_LOGIC;
+           fetch : in STD_LOGIC;
+           decode : in STD_LOGIC;
+           execute : in STD_LOGIC;
+           read_addr : out STD_LOGIC_VECTOR (4 downto 0); --current program couner address
+           ACC_out : out STD_LOGIC_VECTOR (7 downto 0); -- current accumulator value
+           N : out STD_LOGIC; -- Negative flag
+           C : out STD_LOGIC; -- Carry flag
+           Z : out STD_LOGIC  -- Zero flag
+           );
+end data_path;
+
+architecture Behavioral of data_path is
+
+--we need 2 components because the ALU and counter do very diffrent things
+component Counter --counter dictates what the Datapath does with the Inputs and outputs
+    Port (
+        reset : in STD_LOGIC;
+        clk : in STD_LOGIC;
+        enable : in STD_LOGIC;
+        reset_value : in STD_LOGIC_VECTOR (4 downto 0);
+        branch_amount : in STD_LOGIC_VECTOR (4 downto 0);
+        count : out STD_LOGIC_VECTOR (4 downto 0)
+    );
+end component;
+
+component ALU --ALU controls what the Datapath does with the Inputs and outputs
+    Port (
+        A : in STD_LOGIC_VECTOR (7 downto 0); --accumulator value
+        B : in STD_LOGIC_VECTOR (7 downto 0); --Operand from the instruction
+        Cmd : in STD_LOGIC_VECTOR (3 downto 0); --Determines which operation to perform
+        F : out STD_LOGIC_VECTOR (7 downto 0); -- ALU result
+        N : out STD_LOGIC; -- Negative flag
+        C : out STD_LOGIC; -- Carry flag
+        Z : out STD_LOGIC  -- Zero flag
+    );
+end component;
+
+--processing registors
+    signal instructionReg : std_logic_vector(11 downto 0); --stores instruction from ram
+    signal OpCode : std_logic_vector(3 downto 0);
+    signal StrOpB : std_logic_vector(7 downto 0);
+    signal accumulator : std_logic_vector(7 downto 0);
+    
+--ALU outputs
+    signal ALU_F : std_logic_vector(7 downto 0);--Receives the ALU calc
+    signal ALU_N : std_logic; --Negative flag, checks if MSB is 1 or 0
+    signal ALU_C : std_logic; -- carry flag, sees if a carry op is needed
+    signal ALU_Z : std_logic; --Zero flag, checks if result is = 0
+-- Stored flags
+    signal N_flag : std_logic;--^^ iNFO ABOVE RESPECTIVLY  is stored
+    signal C_flag : std_logic;
+    signal Z_flag : std_logic;
+
+-- Program counter increment
+    signal branch_amount : std_logic_vector(4 downto 0);
+    
+    
+    
+begin
+
+    PC: Counter Port Map (
+        reset => reset,
+        reset_value => "00000",
+        clk => clk,
+        enable => execute,
+        branch_amount => branch_amount,
+        count => read_addr
+    );
+    
+    ALU_1: ALU Port Map (
+        A => accumulator,
+        B => StrOpB,
+        Cmd => OpCode,
+        F => ALU_F,
+        N => ALU_N,
+        C => ALU_C,
+        Z => ALU_Z
+    );
+
+--make process block on the falling edge bc ram is delayed by one clock cycle
+--make PC falling edge sensitive
+process(clk)
+begin--same as lab 8, this checks what instruction were on
+    if falling_edge(clk) then
+        if reset = '1' then
+            instructionReg <= (others => '0');
+        elsif decode = '1' then
+            instructionReg <= data_in;
+        end if;
+    end if;
+end process;
+
+-- Decode the instruction into opcode and operand B
+process(clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            OpCode <= "0000";
+            StrOpB <= "00000000";
+        elsif decode = '1' then
+            OpCode <= instructionReg(11 downto 8);--breaks off the opcode 4 bits
+            StrOpB <= instructionReg(7 downto 0); --stores the last 8 bits
+        end if;
+    end if;
+end process;
+
+
+-- Determine the branch logic amount ( if any) that is jumps
+process(OpCode, StrOpB)
+begin
+    if OpCode = "1001" then
+        branch_amount <= StrOpB(4 downto 0);
+    else
+        branch_amount <= "00001";
+    end if;
+end process;
+
+-- Execute the instruction
+process(clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            accumulator <= "00000000";
+            N_flag <= '0';
+            C_flag <= '0';
+            Z_flag <= '0';
+
+        elsif execute = '1' then
+
+            case OpCode is
+                -- Arithmetic instructions
+                -- INCA, DECA, ADDA, SUBA
+                when "0010" | "0011" | "0110" | "0111" =>
+                    accumulator <= ALU_F;
+                    N_flag <= ALU_N;
+                    C_flag <= ALU_C;
+                    Z_flag <= ALU_Z;
+
+                -- Logic and load instructions
+                -- XORA, ANDA, ORA, LDA
+                when "0001" | "0100" | "0101" | "1000" =>
+                    accumulator <= ALU_F;
+                    N_flag <= ALU_N;
+                    Z_flag <= ALU_Z;
+                    
+                -- NOP and BRA leave accumulator
+                -- and flags unchanged
+                when others =>
+                    null;
+
+            end case;
+        end if;
+    end if;
+end process;
+
+--cant figure out TESTBENCH
+----Branch Process block(extra cred)
+--process(Opcode, StrOpB, Z_flag, C_flag, N_flag)
+--begin
+--    if Opcode = "1001" then --BRA (branch always)
+--        branch_amount <= StrOpB(4 downto 0);
+    
+--    elsif Opcode = "1010" and Z_flag = '1' then --BEQ (branch if equal)
+--        branch_amount <= StrOpB(4 downto 0);
+        
+--    elsif Opcode = "1011" and C_flag = '1' then --BCS (Branch if carry)
+--        branch_amount <= StrOpB(4 downto 0);
+            
+--    elsif Opcode = "1100" and N_flag = '1' then --BMI ( branch if minus)
+--        branch_amount <= StrOpB(4 downto 0);
+    
+--    else
+--        branch_amount <= "00001";
+    
+--    end if;
+--end process;
+        
+        
+-- Connect internal registers to datapath outputs
+ACC_out <= accumulator;
+N <= N_flag;
+C <= C_flag;
+Z <= Z_flag;
+
+end Behavioral;
