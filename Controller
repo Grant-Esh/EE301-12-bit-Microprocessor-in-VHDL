@@ -1,0 +1,117 @@
+----------------------------------------------------------------------------------
+-- Company: 
+-- Engineer: 
+-- 
+-- Create Date: 10/24/2023 01:28:01 PM
+-- Design Name: 
+-- Module Name: Controller - Behavioral
+-- Project Name: 
+-- Target Devices: 
+-- Tool Versions: 
+-- Description: 
+-- 
+-- Dependencies: 
+-- 
+-- Revision:
+-- Revision 0.01 - File Created
+-- Additional Comments:
+-- 
+----------------------------------------------------------------------------------
+
+
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+-- Uncomment the following library declaration if using
+-- arithmetic functions with Signed or Unsigned values
+--use IEEE.NUMERIC_STD.ALL;
+
+-- Uncomment the following library declaration if instantiating
+-- any Xilinx leaf cells in this code.
+--library UNISIM;
+--use UNISIM.VComponents.all;
+
+entity Controller is
+    Port ( clk : in STD_LOGIC;
+           reset : in STD_LOGIC;
+           fetch : out STD_LOGIC;
+           decode : out STD_LOGIC;
+           execute : out STD_LOGIC);
+end Controller;
+
+architecture Behavioral of Controller is
+
+--Updated these to fit the new FINAL PROJECTTTT!!!(altered from lab 8)
+type state_type is (Sreset, Sfetch, Sdecode, Sexecute);
+signal state, next_state : state_type := Sreset;
+
+begin
+
+
+STATE_UPDATE: process (clk)
+begin
+    if rising_edge(clk) then
+        if reset = '1' then
+            state <= Sreset;
+        else
+            state <= next_state;
+        end if;
+    end if;
+end process;
+
+
+
+OUTPUT_DECODE: process (state)
+begin
+    case state is
+
+        when Sreset => --resets the PC and memory gets reset as a result
+            fetch <= '0';
+            decode <= '0';
+            execute <= '0';
+
+        when Sfetch => --fetches code from ram and gets ready for decode
+            fetch <= '1';
+            decode <= '0';
+            execute <= '0';
+
+        when Sdecode => --seperates operand and command gets ready to execute
+            fetch <= '0';
+            decode <= '1';
+            execute <= '0';
+            
+        when Sexecute => -- runs code and PC+1 also moves to next state
+            fetch <= '0';
+            decode <= '0';
+            execute <= '1';
+
+        --maybe change??? maybe dont idk
+        --when others =>
+    end case;
+end process;
+
+
+
+
+NEXT_STATE_UPDATE: process (state)
+begin
+    case state is
+
+    --basically imitates the HLSM
+        when Sreset =>
+            next_state <= Sfetch;
+            
+        when Sfetch =>
+            next_state <= Sdecode;
+
+        when Sdecode =>
+            next_state <= Sexecute;
+
+        when Sexecute =>--rolls back to fetch to get more instructions
+            next_state <= Sfetch;  
+    end case;
+end process;
+
+
+end Behavioral;
