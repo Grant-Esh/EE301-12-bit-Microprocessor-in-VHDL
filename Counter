@@ -1,0 +1,36 @@
+
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+use IEEE.std_logic_arith.ALL;
+use IEEE.std_logic_unsigned.all;
+
+entity Counter is
+    Port ( reset : in STD_LOGIC;
+           clk : in STD_LOGIC;
+           enable : in STD_LOGIC;
+           reset_value: in STD_LOGIC_VECTOR (4 downto 0);
+           branch_amount : in STD_LOGIC_VECTOR (4 downto 0); --this is because the program counter will not always be PC=PC+1, it can now be PC=PC+B
+           count : out STD_LOGIC_VECTOR (4 downto 0));
+end Counter;
+
+architecture Behavioral of Counter isA
+
+signal count_int : std_logic_vector (4 downto 0) := "00000";
+begin
+count <= count_int;
+
+--coutner!!!
+--make process block on the falling edge bc ram is delayed by one clock cycle
+--make PC falling edge sensitive
+process (clk) begin
+    if rising_edge (clk) then
+        if reset = '1' then
+            count_int <= reset_value;
+        elsif enable = '1' then
+            count_int <= count_int + branch_amount;
+        end if;
+    end if;
+end process;
+
+end Behavioral;
