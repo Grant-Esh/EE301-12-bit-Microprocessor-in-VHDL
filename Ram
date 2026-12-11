@@ -1,0 +1,79 @@
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+USE ieee.numeric_std.ALL;
+
+
+-- A 128x8 single-port RAM in VHDL
+entity Single_port_RAM_VHDL is
+port(
+ RAM_ADDR_R: in std_logic_vector(4 downto 0); -- Address to read RAM
+ RAM_CLOCK: in std_logic; -- clock input for RAM
+ RAM_DATA_OUT: out std_logic_vector(11 downto 0) -- Data output of RAM
+);
+end Single_port_RAM_VHDL;
+
+architecture Behavioral of Single_port_RAM_VHDL is
+
+constant NOP : std_logic_vector(3 downto 0) := "0000";
+constant XORA: std_logic_vector(3 downto 0) := "0001";
+constant INCA: std_logic_vector(3 downto 0) := "0010";
+constant DECA: std_logic_vector(3 downto 0) := "0011";
+constant ANDA: std_logic_vector(3 downto 0) := "0100";
+constant ORA:  std_logic_vector(3 downto 0) := "0101";
+constant ADDA: std_logic_vector(3 downto 0) := "0110";
+constant SUBA: std_logic_vector(3 downto 0) := "0111";
+constant LDA : std_logic_vector(3 downto 0) := "1000";
+constant BRA : std_logic_vector(3 downto 0) := "1001";
+constant BEQ : std_logic_vector(3 downto 0) := "1010";
+constant BCS : std_logic_vector(3 downto 0) := "1011";
+constant BMI : std_logic_vector(3 downto 0) := "1100";
+constant CMP : std_logic_vector(3 downto 0) := "1101";
+constant SWAP: std_logic_vector(3 downto 0) := "1110";
+
+-- define the new type for the RAM 32x12
+type RAM_ARRAY is array (0 to 31) of std_logic_vector (11 downto 0);
+-- initial values in the RAM
+signal RAM: RAM_ARRAY :=(
+LDA  & x"00",    --  00: LDA #0x00 x00
+XORA & x"47",    --  01: XOR #0x47 x47 G
+ORA  & x"28",    --  02: ORA #0x28 x6F o
+ANDA & x"B0",    --  03: AND #0xF0 x20 sp
+ADDA & x"23",    --  04: ADD #0x23 x43 C
+ADDA & x"2C",    --  05: ADD #0x2C x6F o
+XORA & x"1A",    --  06: XOR #0x1A x75 u
+SUBA & x"0E",    --  07: SUB #0x0E x67 g
+ANDA & x"F1",    --  08: AND #0xF1 x61 a
+XORA & x"13",    --  09: ORA #0x13 x72 r
+INCA & x"00",    --  0A: INC       x73 s
+LDA  & x"21",    --  0B: LDA #0x21 x21 !
+BRA  & x"00",    --  0C: BRA 0
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000",
+x"000"
+);
+   
+begin
+process(RAM_CLOCK)
+begin
+    if(rising_edge(RAM_CLOCK)) then
+        -- Data to be read out 
+        RAM_DATA_OUT <= RAM(to_integer(unsigned(RAM_ADDR_R)));
+    end if;
+end process; 
+end Behavioral;
