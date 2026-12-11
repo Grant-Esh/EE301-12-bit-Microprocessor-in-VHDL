@@ -1,0 +1,107 @@
+----------------------------------------------------------------------------------
+-- Company: 
+-- Engineer: 
+-- 
+-- Create Date: 12/03/2026 06:32:32 PM
+-- Design Name: 
+-- Module Name: data_path_tb - Behavioral
+-- Project Name: 
+-- Target Devices: 
+-- Tool Versions: 
+-- Description: 
+-- 
+-- Dependencies: 
+-- 
+-- Revision:
+-- Revision 0.01 - File Created
+-- Additional Comments:
+-- 
+----------------------------------------------------------------------------------
+
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity data_path_tb is
+end data_path_tb;
+
+architecture Behavioral of data_path_tb is
+
+    -- Clock and reset signals
+    signal clk : STD_LOGIC := '0';
+    signal reset : STD_LOGIC := '1';
+
+    -- Controller signals
+    signal fetch : STD_LOGIC;
+    signal decode : STD_LOGIC;
+    signal execute : STD_LOGIC;
+
+    -- RAM signals
+    signal data_in : STD_LOGIC_VECTOR(11 downto 0);
+    signal read_addr : STD_LOGIC_VECTOR(4 downto 0);
+
+    -- Datapath outputs
+    signal ACC_out : STD_LOGIC_VECTOR(7 downto 0);
+    signal N : STD_LOGIC;
+    signal C : STD_LOGIC;
+    signal Z : STD_LOGIC;
+        
+begin
+
+    -- Connect Controller
+    Controller_1: entity work.Controller
+    Port Map (
+        clk => clk,
+        reset => reset,
+        fetch => fetch,
+        decode => decode,
+        execute => execute
+    );
+
+    -- Connect Datapath
+    Datapath_1: entity work.data_path
+    Port Map (
+        data_in => data_in,
+        clk => clk,
+        reset => reset,
+        fetch => fetch,
+        decode => decode,
+        execute => execute,
+        read_addr => read_addr,
+        ACC_out => ACC_out,
+        N => N,
+        C => C,
+        Z => Z
+    );
+
+    -- Connect RAM`
+    RAM_1: entity work.Single_port_RAM_VHDL
+    Port Map (
+        RAM_ADDR_R => read_addr,
+        RAM_CLOCK => clk,
+        RAM_DATA_OUT => data_in
+    );
+
+    --clk
+    process
+    begin
+        clk <= '0';
+        wait for 5 ns;
+        clk <= '1';
+        wait for 5 ns;
+    end process;
+
+    -- Reset and run the Processor
+    process
+    begin
+        reset <= '1';
+        wait for 20 ns;
+
+        reset <= '0';
+        wait for 100 ns;
+
+        wait;
+    end process;
+
+
+end Behavioral;
